@@ -1,0 +1,160 @@
+{
+  "name": "RSS \u2192 AI Filter \u2192 Slack + Express API",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b1a1a111-0001-4a1a-9a1a-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 400]
+    },
+    {
+      "parameters": {
+        "url": "https://hnrss.org/frontpage",
+        "options": {}
+      },
+      "id": "b1a1a111-0002-4a1a-9a1a-000000000002",
+      "name": "Read Hacker News RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keywords that identify an AI-related article.\n// Kept in one place so the list is easy to extend later.\nconst AI_KEYWORDS = [\n  'ai',\n  'openai',\n  'llm',\n  'machine learning',\n  'artificial intelligence',\n  'gpt',\n  'claude',\n  'gemini'\n];\n\nreturn items.map((item) => {\n  const title = (item.json.title || '').toLowerCase();\n  const snippet = (item.json.contentSnippet || item.json.content || '').toLowerCase();\n  const haystack = `${title} ${snippet}`;\n\n  // Use word-boundary-ish matching for short keywords like \"ai\"/\"gpt\"\n  // to avoid false positives (e.g. \"ai\" inside \"said\" or \"maintain\").\n  const matched = AI_KEYWORDS.filter((keyword) => {\n    if (keyword.length <= 3) {\n      const pattern = new RegExp(`\\\\b${keyword}\\\\b`, 'i');\n      return pattern.test(haystack);\n    }\n    return haystack.includes(keyword);\n  });\n\n  item.json.isAIRelated = matched.length > 0;\n  item.json.matchedKeywords = matched;\n  return item;\n});"
+      },
+      "id": "b1a1a111-0003-4a1a-9a1a-000000000003",
+      "name": "Detect AI Keywords",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-ai-related",
+              "leftValue": "={{ $json.isAIRelated }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b1a1a111-0004-4a1a-9a1a-000000000004",
+      "name": "Filter AI Articles",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [900, 400]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0000000000",
+          "mode": "id"
+        },
+        "text": "=\ud83d\ude80 New AI News\n\n*Title:*\n{{ $json.title }}\n\n*Author:*\n{{ $json.creator }}\n\n*Link:*\n{{ $json.link }}",
+        "otherOptions": {}
+      },
+      "id": "b1a1a111-0005-4a1a-9a1a-000000000005",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1140, 280],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/resources",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"title\": {{ JSON.stringify($json.title) }},\n  \"creator\": {{ JSON.stringify($json.creator) }},\n  \"link\": {{ JSON.stringify($json.link) }}\n}",
+        "options": {}
+      },
+      "id": "b1a1a111-0006-4a1a-9a1a-000000000006",
+      "name": "Save to Express API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 520]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Hacker News RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Hacker News RSS": {
+      "main": [
+        [
+          {
+            "node": "Detect AI Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect AI Keywords": {
+      "main": [
+        [
+          {
+            "node": "Filter AI Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter AI Articles": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save to Express API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
