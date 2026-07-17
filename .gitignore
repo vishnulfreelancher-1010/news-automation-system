@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+express-api/node_modules/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.vscode/
+.idea/
+*.swp
+
+# n8n local runtime data (if run via CLI in this repo)
+.n8n/
+
+# Build output
+dist/
+build/
